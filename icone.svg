@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Ícone do celular (11/12/2026): o mesmo M do Dock do Mestrão (Mestrao/src-tauri/icons/icone.svg), sem margem —
+       o iPhone e o Android recortam os cantos. gerar os PNG com o tauri icon do Mestrão, tamanhos 192 e 512 -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#416ff0"/><stop offset=".52" stop-color="#2f86f9"/><stop offset="1" stop-color="#19c8df"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#g)"/>
+  <g transform="translate(139.3 139.3) scale(7.453)">
+    <path d="M20 74V27L42 51V74H20Z" fill="#fff"/>
+    <path d="M20 27H38L50 41L62 27H80L50 62L20 27Z" fill="#a9e2ff"/>
+    <path d="M58 74V52L80 27V74H58Z" fill="#fff"/>
+  </g>
+</svg>
