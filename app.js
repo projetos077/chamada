@@ -26,7 +26,7 @@
 // Chamada 22 (19/10/2026): as turmas na ordem do Mestrão — eletiva, 1ª, 2ª e 3ª série.
 // Chamada 23 (19/10/2026): Notas identifica os níveis Turmas → Disciplinas → Estudantes.
 
-const VERSAO = "33";
+const VERSAO = "34";
 const CHAVES = {
   conexao: "chamada:conexao",
   grade: "chamada:grade",
@@ -167,10 +167,11 @@ const juntos = () => lido(CHAVES.modo, "juntos") !== "separados";
 const lancadas = () => (Array.isArray(grade?.periodo?.lancadas) ? new Set(grade.periodo.lancadas) : null);
 const chaveDaLancada = (turma, data, horario) => `${turma}|${data}|${horario}`;
 
+// Feita é a coluna com alguma marca (11/12/2026, como no Mestrão): quem ficou em branco numa
+// chamada feita está presente — a presença é o padrão. Antes, o aluno que entrou na lista
+// depois da chamada deixava a aula "por fazer" para sempre.
 function colunaFeita(coluna) {
-  const temAusencia = coluna.marcas.some((m) => m && m !== "0");
-  const toda = coluna.marcas.length > 0 && coluna.marcas.every((m) => m !== "");
-  return temAusencia || toda;
+  return coluna.marcas.some((m) => m);
 }
 
 function aulasDa(turma) {

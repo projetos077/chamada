@@ -448,3 +448,12 @@ test("uma nota salva e os outros sem nota: a Rec aparece na hora, e continua ao 
   app.contexto.abrirNotaDisciplina("FISICA");
   assert.match(app.porId.get("nota-avaliacoes").innerHTML, /\|FISICA\|1\|rec">Rec 1ª/);
 });
+
+// 11/12/2026: o aluno que entrou na lista depois da chamada ficava em branco, e a aula
+// seguia "por fazer" aqui e sem o Lançar no Mestrão. A presença é o padrão.
+test("chamada toda presente com um aluno em branco conta como feita", () => {
+  const alunos = ["ANA GABRIELA SOUSA", "CARLOS DANIEL LIMA", "ALUNO QUE ENTROU DEPOIS"];
+  const app = abrir(gradeCom([coluna("14/10/2026", 1, ["0", "0", ""])], { momento: "4", lancadas: [] }, alunos));
+  app.contexto.abrirTurma(TURMA);
+  assert.match(app.porId.get("turma-resumo").textContent, /1 feita, falta lançar no SIAEP/);
+});
