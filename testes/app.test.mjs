@@ -397,21 +397,16 @@ test("Notas: a disciplina sem nota do Mestrão some, e a turma só com ela tamb�
   assert.doesNotMatch(html, /Educação Digital/);
 });
 
-// 20/10/2026: depois de guardada uma nota, quem ficou abaixo de 6 ou sem nota abre a recuperação.
-test("Notas: com nota guardada e alguém abaixo de 6 ou sem nota, aparece a Rec só com eles", () => {
+// 11/12/2026, dele: a Rec aparece só se houver nota abaixo de 6, e só com esses estudantes; sem nota não conta.
+test("Notas: a Rec aparece só com nota abaixo de 6, e só com esses estudantes", () => {
   const avs = AVALIACOES(true);
-  const sem = abrir(gradeCom(diaFeito(), { momento: "4" }, undefined, avs));
-  sem.contexto.abrirNotaTurma(TURMA);
-  sem.contexto.abrirNotaDisciplina("FISICA");
-  assert.doesNotMatch(sem.porId.get("nota-avaliacoes").innerHTML, /\|FISICA\|1\|rec/, "a 1ª, sem nota nenhuma, não tem recuperação");
-
   avs[0].notas = { "ANA GABRIELA SOUSA": "8", "CARLOS DANIEL LIMA": "5,5" };
   const app = abrir(gradeCom(diaFeito(), { momento: "4" }, undefined, avs));
   app.contexto.abrirNotaTurma(TURMA);
   app.contexto.abrirNotaDisciplina("FISICA");
   assert.match(app.porId.get("nota-avaliacoes").innerHTML, /data-escolher-avaliacao="26PMI-INT-300\|FISICA\|1\|rec">Rec 1ª/);
-  // A 2ª: Ana tem 8,5 e Carlos está sem nota — também abre a Rec.
-  assert.match(app.porId.get("nota-avaliacoes").innerHTML, /\|FISICA\|2\|rec">Rec 2ª/);
+  // A 2ª: Ana tem 8,5 e Carlos está sem nota — ninguém abaixo de 6, nada de Rec.
+  assert.doesNotMatch(app.porId.get("nota-avaliacoes").innerHTML, /\|FISICA\|2\|rec/);
 
   const rec = { tagName: "BUTTON", dataset: { escolherAvaliacao: TURMA + "|FISICA|1|rec" }, hasAttribute: () => false, closest: (s) => (s === "button" ? rec : null) };
   app.clicar(rec);
@@ -419,6 +414,41 @@ test("Notas: com nota guardada e alguém abaixo de 6 ou sem nota, aparece a Rec 
   assert.match(html, /CARLOS DANIEL LIMA/);
   assert.doesNotMatch(html, /ANA GABRIELA SOUSA/);
   assert.match(app.porId.get("nota-avaliacao").textContent, /Recuperação/);
+});
+
+test("nota corrigida para 6 ou mais: a Rec some, e a nota de recuperação sai da planilha pela fila", () => {
+  const avs = AVALIACOES(true);
+  avs[0].notas = { "ANA GABRIELA SOUSA": "8", "CARLOS DANIEL LIMA": "5,5" };
+  avs[0].notasRec = { "CARLOS DANIEL LIMA": "7" };
+  const app = abrir(gradeCom(diaFeito(), { momento: "4" }, undefined, avs));
+  app.contexto.abrirNotaTurma(TURMA);
+  app.contexto.abrirNotaDisciplina("FISICA");
+  assert.match(app.porId.get("nota-avaliacoes").innerHTML, /\|FISICA\|1\|rec/);
+  app.contexto.abrirTeclado(1); // a lista vem em ordem alfabética: Ana, Carlos
+  app.contexto.apagarDigito(); app.contexto.apagarDigito(); app.contexto.apagarDigito();
+  app.contexto.digitar("6");
+  app.contexto.guardarNota();
+  assert.doesNotMatch(app.porId.get("nota-avaliacoes").innerHTML, /\|FISICA\|1\|rec/, "ninguém abaixo de 6: a Rec some");
+  const fila = JSON.parse(app.localStorage.getItem("chamada:fila-notas"));
+  assert.deepEqual(fila.map(({ chave, aluno, valor }) => [chave, aluno, valor]), [
+    [TURMA + "|FISICA|1", "CARLOS DANIEL LIMA", "6"],
+    [TURMA + "|FISICA|1|rec", "CARLOS DANIEL LIMA", ""]
+  ]);
+});
+
+// 11/12/2026, dele: "perdendo notas postadas". Com o Mestrão gravando, a planilha responde "ocupada", e o
+// toque no aviso do alto apagava a nota da fila como se fosse recusa.
+test("planilha ocupada: a nota continua na fila e na tela", async () => {
+  const app = abrir(gradeCom(diaFeito(), { momento: "4" }, undefined, AVALIACOES(true)));
+  app.contexto.abrirNotaTurma(TURMA);
+  app.contexto.abrirNotaDisciplina("FISICA");
+  app.contexto.abrirTeclado(0);
+  app.contexto.digitar("9");
+  app.contexto.guardarNota();
+  app.contexto.fetch = async () => ({ ok: true, text: async () => JSON.stringify({ ok: false, erro: "A planilha está ocupada com outra gravação. Tente de novo." }) });
+  await app.contexto.esvaziarFilaDeNotas();
+  assert.equal(JSON.parse(app.localStorage.getItem("chamada:fila-notas")).length, 1, "a nota espera a próxima vez");
+  assert.match(app.porId.get("nota-alunos").innerHTML, />9</);
 });
 
 // 20/10/2026: arrastar da borda esquerda volta, como o ‹ do alto.
@@ -435,13 +465,16 @@ test("arrastar da borda esquerda para a direita volta uma tela; do meio da tela,
   assert.match(app.porId.get("notas-conteudo").innerHTML, /data-nota-turma/, "da borda volta para as turmas");
 });
 
-test("uma nota salva e os outros sem nota: a Rec aparece na hora, e continua ao voltar e abrir de novo", () => {
+test("uma nota abaixo de 6 salva: a Rec aparece na hora, e continua ao voltar e abrir de novo", () => {
   const app = abrir(gradeCom(diaFeito(), { momento: "4" }, undefined, AVALIACOES(true)));
   app.contexto.abrirNotaTurma(TURMA);
   app.contexto.abrirNotaDisciplina("FISICA");
-  assert.doesNotMatch(app.porId.get("nota-avaliacoes").innerHTML, /\|FISICA\|1\|rec/);
   app.contexto.abrirTeclado(0);
   app.contexto.digitar("9");
+  app.contexto.guardarNota();
+  assert.doesNotMatch(app.porId.get("nota-avaliacoes").innerHTML, /\|FISICA\|1\|rec/, "9 e os outros sem nota: sem Rec");
+  app.contexto.abrirTeclado(1);
+  app.contexto.digitar("4");
   app.contexto.guardarNota();
   assert.match(app.porId.get("nota-avaliacoes").innerHTML, /\|FISICA\|1\|rec">Rec 1ª/);
   app.contexto.abrirNotaTurma(TURMA);

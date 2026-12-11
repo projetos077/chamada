@@ -55,13 +55,20 @@ O caminho é o que ele pediu: **Notas → turmas → disciplinas → alunos**.
   recuperação, como "Recuperação" (Rec), e só com nota registrada; rascunho vazio não aparece
   nem conta. A disciplina sem nota do Mestrão (`periodo.semNota`) some, e a turma só com ela
   (a eletiva) também. A numeração é a posição entre as que aparecem.
-- **A recuperação da avaliação** (20/10/2026): com alguma nota guardada e alguém abaixo de 6
-  ou sem nota, aparece "Rec Nª" ao lado dela, só com esses estudantes (e quem já tem nota
-  nela). A nota vai com a chave `<avaliação>|rec` (`chaveDaRecuperacao` do Mestre.Core), e o
+- **A recuperação da avaliação** (11/12/2026, dele: *"se houver notas abaixo de 6 deve aparecer, se não
+  houver ou se for corrigido/atualizado a nota para maior ou igual a 6 a recuperação deve sumir"*):
+  "Rec Nª" aparece ao lado da avaliação **só se alguém tem nota abaixo de 6**, e só com esses estudantes.
+  Sem nota não é abaixo de 6. A nota corrigida para 6 ou mais tira o estudante da Rec, e a nota de
+  recuperação dele, se havia, sai também da planilha (vai na fila como nota vazia). *(Até esta data:
+  "abaixo de 6 ou sem nota", e quem já tinha nota na Rec ficava.)* A nota vai com a chave `<avaliação>|rec` (`chaveDaRecuperacao` do Mestre.Core), e o
   carteiro a devolve em `notasRec`. Sem data de recuperação no SIAEP, a tela avisa.
 - **Voltar** (20/10/2026): o ‹ do alto e o arrastar da borda esquerda para a direita fazem o
   mesmo caminho (`voltar()`), nas telas que têm o ‹ e nunca com uma folha aberta.
 - **A versão em Ajustes** sai do `?v=` do `app.js` — escrita à mão, ficou em "Chamada 23".
+- **Nota da fila só sai com resposta da planilha** (11/12/2026, dele: *"fica atualizando e perdendo notas
+  postadas"*): "a planilha está ocupada com outra gravação" é espera, não recusa — a nota fica na fila
+  e vai na próxima vez. Só a recusa da nota (régua, avaliação que saiu) a tira. A busca de fundo troca a
+  grade, e a tela aberta passa a mostrar a avaliação da grade nova.
 - **Guardar não envia ao SIAEP.** A nota entra na fila do aparelho
   (`chamada:fila-notas`) antes de sair, e só sai quando a planilha responde — o envio
   continua sendo do Mestrão, com conferência.

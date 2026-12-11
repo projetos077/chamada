@@ -26,7 +26,7 @@
 // Chamada 22 (19/10/2026): as turmas na ordem do Mestrão — eletiva, 1ª, 2ª e 3ª série.
 // Chamada 23 (19/10/2026): Notas identifica os níveis Turmas → Disciplinas → Estudantes.
 
-const VERSAO = "34";
+const VERSAO = "35";
 const CHAVES = {
   conexao: "chamada:conexao",
   grade: "chamada:grade",
@@ -452,6 +452,8 @@ function redesenhar() {
   if (telaAtual === "notas") desenharNotas();
   if (telaAtual === "nota-turma" && turmaDaNota) desenharNotaTurma();
   if (telaAtual === "nota-disciplina" && disciplinaDaNota) {
+    // A avaliação da grade nova, não a da que a busca trocou (11/12/2026): a velha não recebia mais nada.
+    if (avaliacaoDaNota) avaliacaoDaNota = alvoDaNota(avaliacaoDaNota.chave) ?? avaliacaoDaNota;
     // A busca de fundo não pode tirar a lista do lugar onde ele está.
     const onde = window.scrollY;
     desenharNotaDisciplina();
@@ -722,7 +724,9 @@ async function enviarNota(item) {
     return false;
   }
   if (!resposta.ok) {
-    recusarNota(item, resposta.erro);
+    // Ocupada (o Mestrão gravando a planilha) é espera, não recusa: a nota fica na fila (11/12/2026,
+    // "perdendo notas postadas" — o toque no aviso do alto apagava a nota quando a planilha estava ocupada).
+    if (!/ocupada/i.test(resposta.erro ?? "")) recusarNota(item, resposta.erro);
     return false;
   }
   tirarDaFila([item.id]);
@@ -928,11 +932,11 @@ const avaliacoesDaTurma = (nome) => avaliacoesDoPeriodo().filter((a) => a.turma 
 const alunosDaTurma = (nome) => grade?.turmas.find((t) => t.nome === nome)?.alunos ?? [];
 const semNota = (a) => alunosDaTurma(a.turma).filter((aluno) => !a.notas?.[aluno]).length;
 const faltaLancar = (a) => semNota(a) > 0;
-// A recuperação da avaliação (20/10/2026): depois de guardada alguma nota, se alguém ficou
-// abaixo de 6 ou sem nota, aparece a "Rec" ao lado dela, só com esses estudantes. A nota vai
-// com a chave "<avaliação>|rec", a mesma de `chaveDaRecuperacao` no Mestre.Core.
-const abaixoDe6 = (nota) => !String(nota ?? "").trim() || Number(String(nota).replace(",", ".")) < 6;
-const precisaRec = (a) => pronta(a) && temNota(a) && alunosDaTurma(a.turma).some((aluno) => abaixoDe6(a.notas?.[aluno]));
+// A recuperação da avaliação (11/12/2026, NORMAS.md §2b): só se alguém tem nota abaixo de 6, e só com
+// esses estudantes — sem nota não é abaixo de 6. A nota vai com a chave "<avaliação>|rec", a mesma de
+// `chaveDaRecuperacao` no Mestre.Core.
+const abaixoDe6 = (nota) => String(nota ?? "").trim() !== "" && Number(String(nota).replace(",", ".")) < 6;
+const precisaRec = (a) => pronta(a) && alunosDaTurma(a.turma).some((aluno) => abaixoDe6(a.notas?.[aluno]));
 const vistaRec = (a) => ({
   chave: `${a.chave}|rec`, turma: a.turma, disciplina: a.disciplina, ordem: a.ordem, base: a, rec: true,
   nome: `Recuperação · ${a.nome}`, data: a.recuperacao, instrumento: "", noDiario: Boolean(a.recuperacao),
@@ -1076,9 +1080,9 @@ function desenharNotaDisciplina() {
 
 function desenharNotaAlunos() {
   const notas = avaliacaoDaNota?.notas ?? {};
-  // Na recuperação, só quem ficou abaixo de 6 ou sem nota — e quem já tem nota nela.
+  // Na recuperação, só quem ficou abaixo de 6 (11/12/2026).
   alunosDaNota = (grade?.turmas.find((t) => t.nome === turmaDaNota)?.alunos ?? [])
-    .filter((aluno) => !avaliacaoDaNota?.rec || abaixoDe6(avaliacaoDaNota.base.notas?.[aluno]) || notas[aluno])
+    .filter((aluno) => !avaliacaoDaNota?.rec || abaixoDe6(avaliacaoDaNota.base.notas?.[aluno]))
     .sort((a, b) => a.localeCompare(b, "pt-BR"));
   $("nota-alunos").innerHTML = alunosDaNota.map((nome, i) => {
     const valor = notas[nome] ?? "";
@@ -1149,6 +1153,16 @@ function guardarNota(proximo = false) {
   guardar(CHAVES.filaNotas, filaNotas);
   // A tela mostra o que ele digitou; a planilha confirma — ou devolve — depois.
   avaliacaoDaNota.notas = { ...(avaliacaoDaNota.notas ?? {}), [nome]: valor };
+  // Corrigida para 6 ou mais: a recuperação dele sai também da planilha (11/12/2026), para o Mestrão não a lançar.
+  const rec = !avaliacaoDaNota.rec && !abaixoDe6(valor) ? String(avaliacaoDaNota.notasRec?.[nome] ?? "").trim() : "";
+  if (rec) {
+    const chaveRec = `${avaliacaoDaNota.chave}|rec`;
+    filaNotas = [...filaNotas.filter((i) => !(i.chave === chaveRec && i.aluno === nome)),
+      { id: `${item.id}-rec`, chave: chaveRec, aluno: nome, valor: "", antes: rec }];
+    guardar(CHAVES.filaNotas, filaNotas);
+    const { [nome]: _, ...ficam } = avaliacaoDaNota.notasRec;
+    avaliacaoDaNota.notasRec = ficam;
+  }
   guardar(CHAVES.grade, grade);
   // A faixa também: a nota guardada pode acender a "Rec" da avaliação.
   if (telaAtual === "nota-disciplina") desenharNotaDisciplina();
